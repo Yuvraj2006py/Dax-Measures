@@ -1,0 +1,57 @@
+// Win Rate (DRAFT, not yet validated against the model)
+// Share of comparable scenarios where Canada Life's approved price is strictly lower than the competitor's.
+// Ties do not count as wins. Carrier on the axis or tooltip -> that carrier. No carrier -> all approved competitors combined.
+Win Rate =
+VAR SelCarrier = SELECTEDVALUE ( lg_premiums[carrier] )
+VAR IsCompetitorContext = ISBLANK ( SelCarrier ) || SelCarrier <> "Canada Life"
+VAR LatestSnap = CALCULATE ( MAX ( lg_premiums[snapshot_date] ), REMOVEFILTERS ( lg_premiums[carrier] ) )
+VAR IsApproved =
+    CALCULATE (
+        COUNTROWS ( lg_premiums ),
+        lg_premiums[include_in_heatmaps] = TRUE (),
+        lg_premiums[is_available] = TRUE (),
+        lg_premiums[record_status] <> "Invalid",
+        lg_premiums[snapshot_date] = LatestSnap
+    ) > 0
+VAR Scenarios = SUMMARIZE ( lg_premiums, lg_premiums[term], lg_premiums[segment_code], lg_premiums[risk_class], lg_premiums[age], lg_premiums[face_amount] )
+VAR Priced =
+    ADDCOLUMNS ( Scenarios,
+        "CL_Prem", CALCULATE (
+            MIN ( lg_premiums[annual_premium] ),
+            REMOVEFILTERS ( lg_premiums[product], lg_premiums[carrier_class], lg_premiums[offering_raw], lg_premiums[offering_key], lg_premiums[offering_id] ),
+            lg_premiums[carrier] = "Canada Life",
+            lg_premiums[include_in_heatmaps] = TRUE (),
+            lg_premiums[is_available] = TRUE (),
+            lg_premiums[record_status] <> "Invalid",
+            lg_premiums[snapshot_date] = LatestSnap
+        ),
+        "Comp_Prem", IF (
+            ISBLANK ( SelCarrier ),
+            CALCULATE (
+                MIN ( lg_premiums[annual_premium] ),
+                REMOVEFILTERS ( lg_premiums[product], lg_premiums[carrier_class], lg_premiums[offering_raw], lg_premiums[offering_key], lg_premiums[offering_id] ),
+                lg_premiums[carrier] <> "Canada Life",
+                lg_premiums[include_in_heatmaps] = TRUE (),
+                lg_premiums[is_available] = TRUE (),
+                lg_premiums[record_status] <> "Invalid",
+                lg_premiums[snapshot_date] = LatestSnap
+            ),
+            CALCULATE (
+                MIN ( lg_premiums[annual_premium] ),
+                REMOVEFILTERS ( lg_premiums[product], lg_premiums[carrier_class], lg_premiums[offering_raw], lg_premiums[offering_key], lg_premiums[offering_id] ),
+                lg_premiums[carrier] = SelCarrier,
+                lg_premiums[include_in_heatmaps] = TRUE (),
+                lg_premiums[is_available] = TRUE (),
+                lg_premiums[record_status] <> "Invalid",
+                lg_premiums[snapshot_date] = LatestSnap
+            )
+        )
+    )
+VAR Valid = FILTER ( Priced, NOT ISBLANK ( [CL_Prem] ) && NOT ISBLANK ( [Comp_Prem] ) )
+VAR CLCheaper = COUNTROWS ( FILTER ( Valid, [CL_Prem] < [Comp_Prem] ) )
+RETURN
+    IF (
+        NOT IsCompetitorContext || NOT IsApproved,
+        BLANK (),
+        DIVIDE ( CLCheaper, COUNTROWS ( Valid ) )
+    )

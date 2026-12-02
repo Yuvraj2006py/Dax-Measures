@@ -7,6 +7,8 @@ Power BI DAX measures for the Canada Life term premium comparison (`lg_premiums`
 | Measure | File | Status |
 |---|---|---|
 | Median Price Advantage % | `median_price_advantage.dax` | Revised to use approval flags instead of a carrier list. Not yet validated against the model or the existing chart. |
+| Comparable Scenario Count | `comparable_scenario_count.dax` | Draft. Not yet validated. |
+| Win Rate | `win_rate.dax` | Draft. Not yet validated. |
 | Average Rank | — | Not started |
 | Coverage | — | Not started |
 | Gap to Cheapest | — | Not started |
@@ -19,6 +21,11 @@ Approval comes from the data, not from a hard-coded carrier list. A row counts a
 - `record_status <> "Invalid"`
 
 Canada Life is never a competitor.
+
+## Tooltip measures
+
+- **Comparable Scenario Count:** scenarios with an approved, priced row for both Canada Life and the competitor. Use it to judge how much weight a bar's median deserves.
+- **Win Rate:** share of those scenarios where Canada Life is strictly cheaper. Ties are not wins. Shows how consistent the advantage is, not just its size.
 
 ## Scenario definition
 
