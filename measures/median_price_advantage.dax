@@ -1,12 +1,18 @@
-// Median Price Advantage %  (REVISED with approved competitor list, not yet validated against the model)
-// Positive = Canada Life is cheaper; negative = approved competitor is cheaper.
-// Carrier on the chart axis -> that carrier's price. No carrier in context -> cheapest approved carrier.
-// Non-approved carriers (and Canada Life itself) return BLANK so they drop out of the visual.
+// Median Price Advantage % (REVISED: approval comes from include_in_heatmaps / is_available, not a hard-coded carrier list; not yet validated against the model)
+// Positive = Canada Life is cheaper; negative = competitor is cheaper.
+// Carrier on the chart axis -> that carrier's approved price. No carrier in context -> cheapest approved competitor (Canada Life excluded).
 Median Price Advantage % =
-VAR ApprovedCarriers = { "Industrial Alliance", "Manulife", "Sun Life", "Equitable Life" }
 VAR SelCarrier = SELECTEDVALUE ( lg_premiums[carrier] )
-VAR IsApproved = ISBLANK ( SelCarrier ) || SelCarrier IN ApprovedCarriers
+VAR IsCompetitorContext = ISBLANK ( SelCarrier ) || SelCarrier <> "Canada Life"
 VAR LatestSnap = CALCULATE ( MAX ( lg_premiums[snapshot_date] ), REMOVEFILTERS ( lg_premiums[carrier] ) )
+VAR IsApproved =
+    CALCULATE (
+        COUNTROWS ( lg_premiums ),
+        lg_premiums[include_in_heatmaps] = TRUE (),
+        lg_premiums[is_available] = TRUE (),
+        lg_premiums[record_status] <> "Invalid",
+        lg_premiums[snapshot_date] = LatestSnap
+    ) > 0
 VAR Scenarios = SUMMARIZE ( lg_premiums, lg_premiums[term], lg_premiums[segment_code], lg_premiums[risk_class], lg_premiums[age], lg_premiums[face_amount] )
 VAR Priced =
     ADDCOLUMNS ( Scenarios,
@@ -24,7 +30,7 @@ VAR Priced =
             CALCULATE (
                 MIN ( lg_premiums[annual_premium] ),
                 REMOVEFILTERS ( lg_premiums[product], lg_premiums[carrier_class], lg_premiums[offering_raw], lg_premiums[offering_key], lg_premiums[offering_id] ),
-                lg_premiums[carrier] IN ApprovedCarriers,
+                lg_premiums[carrier] <> "Canada Life",
                 lg_premiums[include_in_heatmaps] = TRUE (),
                 lg_premiums[is_available] = TRUE (),
                 lg_premiums[record_status] <> "Invalid",
@@ -44,7 +50,7 @@ VAR Priced =
 VAR Valid = FILTER ( Priced, NOT ISBLANK ( [CL_Prem] ) && NOT ISBLANK ( [Comp_Prem] ) )
 RETURN
     IF (
-        NOT IsApproved,
+        NOT IsCompetitorContext || NOT IsApproved,
         BLANK (),
         MEDIANX ( Valid, DIVIDE ( [Comp_Prem] - [CL_Prem], [CL_Prem] ) )
     )
