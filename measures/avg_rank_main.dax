@@ -1,0 +1,56 @@
+// Avg Rank (Main Comp) (DRAFT, not yet validated against the model)
+// Canada Life's average rank across comparable scenarios against main competitors (Industrial Alliance, Manulife, Sun Life, Equitable Life), as in LG Main Comparison to First. Lower is better.
+// Rank = 1 + number of competitors in the set with a strictly lower approved premium. Ties go in Canada Life's favour.
+// Comparable scenario = Canada Life and at least one competitor in the set have an approved quote. Any carrier filter is ignored.
+Avg Rank (Main Comp) =
+VAR LatestSnap = CALCULATE ( MAX ( lg_premiums[snapshot_date] ), REMOVEFILTERS ( lg_premiums[carrier] ) )
+VAR MainCarriers = { "Industrial Alliance", "Manulife", "Sun Life", "Equitable Life" }
+VAR Scenarios =
+    CALCULATETABLE (
+        SUMMARIZE ( lg_premiums, lg_premiums[term], lg_premiums[segment_code], lg_premiums[risk_class], lg_premiums[age], lg_premiums[face_amount] ),
+        REMOVEFILTERS ( lg_premiums[carrier] )
+    )
+VAR Priced =
+    ADDCOLUMNS ( Scenarios,
+        "CL_Prem", CALCULATE (
+            MIN ( lg_premiums[annual_premium] ),
+            REMOVEFILTERS ( lg_premiums[product], lg_premiums[carrier_class], lg_premiums[offering_raw], lg_premiums[offering_key], lg_premiums[offering_id] ),
+            lg_premiums[carrier] = "Canada Life",
+            lg_premiums[include_in_heatmaps] = TRUE (),
+            lg_premiums[is_available] = TRUE (),
+            lg_premiums[record_status] <> "Invalid",
+            lg_premiums[snapshot_date] = LatestSnap
+        ),
+        "Comp_Min", CALCULATE (
+            MIN ( lg_premiums[annual_premium] ),
+            REMOVEFILTERS ( lg_premiums[product], lg_premiums[carrier_class], lg_premiums[offering_raw], lg_premiums[offering_key], lg_premiums[offering_id] ),
+            lg_premiums[carrier] IN MainCarriers,
+            lg_premiums[include_in_heatmaps] = TRUE (),
+            lg_premiums[is_available] = TRUE (),
+            lg_premiums[record_status] <> "Invalid",
+            lg_premiums[snapshot_date] = LatestSnap
+        )
+    )
+VAR Comparable = FILTER ( Priced, NOT ISBLANK ( [CL_Prem] ) && NOT ISBLANK ( [Comp_Min] ) )
+VAR Ranked =
+    ADDCOLUMNS ( Comparable,
+        "Rank",
+            VAR CLHere = [CL_Prem]
+            RETURN
+                1 + CALCULATE (
+                    COUNTROWS (
+                        FILTER (
+                            VALUES ( lg_premiums[carrier] ),
+                            CALCULATE ( MIN ( lg_premiums[annual_premium] ) ) < CLHere
+                        )
+                    ),
+                    REMOVEFILTERS ( lg_premiums[product], lg_premiums[carrier_class], lg_premiums[offering_raw], lg_premiums[offering_key], lg_premiums[offering_id] ),
+                    lg_premiums[carrier] IN MainCarriers,
+                    lg_premiums[include_in_heatmaps] = TRUE (),
+                    lg_premiums[is_available] = TRUE (),
+                    lg_premiums[record_status] <> "Invalid",
+                    lg_premiums[snapshot_date] = LatestSnap
+                )
+    )
+RETURN
+    AVERAGEX ( Ranked, [Rank] )

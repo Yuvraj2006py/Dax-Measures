@@ -1,0 +1,35 @@
+// Gap to Cheapest (All Comp) (DRAFT, not yet validated against the model)
+// Median, across comparable scenarios, of (cheapest competitor - Canada Life) / cheapest competitor, against all approved competitors (every carrier except Canada Life).
+// Negative means the lowest-priced competitor is cheaper than Canada Life. -6% = Canada Life is 6% above the cheapest competitor.
+// Comparable scenario = Canada Life and at least one competitor in the set have an approved quote. Any carrier filter is ignored.
+Gap to Cheapest (All Comp) % =
+VAR LatestSnap = CALCULATE ( MAX ( lg_premiums[snapshot_date] ), REMOVEFILTERS ( lg_premiums[carrier] ) )
+VAR Scenarios =
+    CALCULATETABLE (
+        SUMMARIZE ( lg_premiums, lg_premiums[term], lg_premiums[segment_code], lg_premiums[risk_class], lg_premiums[age], lg_premiums[face_amount] ),
+        REMOVEFILTERS ( lg_premiums[carrier] )
+    )
+VAR Priced =
+    ADDCOLUMNS ( Scenarios,
+        "CL_Prem", CALCULATE (
+            MIN ( lg_premiums[annual_premium] ),
+            REMOVEFILTERS ( lg_premiums[product], lg_premiums[carrier_class], lg_premiums[offering_raw], lg_premiums[offering_key], lg_premiums[offering_id] ),
+            lg_premiums[carrier] = "Canada Life",
+            lg_premiums[include_in_heatmaps] = TRUE (),
+            lg_premiums[is_available] = TRUE (),
+            lg_premiums[record_status] <> "Invalid",
+            lg_premiums[snapshot_date] = LatestSnap
+        ),
+        "Comp_Min", CALCULATE (
+            MIN ( lg_premiums[annual_premium] ),
+            REMOVEFILTERS ( lg_premiums[product], lg_premiums[carrier_class], lg_premiums[offering_raw], lg_premiums[offering_key], lg_premiums[offering_id] ),
+            lg_premiums[carrier] <> "Canada Life",
+            lg_premiums[include_in_heatmaps] = TRUE (),
+            lg_premiums[is_available] = TRUE (),
+            lg_premiums[record_status] <> "Invalid",
+            lg_premiums[snapshot_date] = LatestSnap
+        )
+    )
+VAR Comparable = FILTER ( Priced, NOT ISBLANK ( [CL_Prem] ) && NOT ISBLANK ( [Comp_Min] ) )
+RETURN
+    MEDIANX ( Comparable, DIVIDE ( [Comp_Min] - [CL_Prem], [Comp_Min] ) )

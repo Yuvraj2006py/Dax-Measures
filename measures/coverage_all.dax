@@ -1,0 +1,36 @@
+// Coverage (All Comp) (DRAFT, not yet validated against the model)
+// Share of comparable scenarios where Canada Life is within 3% of the lowest available premium, against all approved competitors (every carrier except Canada Life).
+// Within 3% = Canada Life premium <= 1.03 x cheapest competitor premium (true whenever Canada Life is itself the cheapest).
+// Comparable scenario = Canada Life and at least one competitor in the set have an approved quote. Any carrier filter is ignored.
+Coverage (All Comp) % =
+VAR LatestSnap = CALCULATE ( MAX ( lg_premiums[snapshot_date] ), REMOVEFILTERS ( lg_premiums[carrier] ) )
+VAR Scenarios =
+    CALCULATETABLE (
+        SUMMARIZE ( lg_premiums, lg_premiums[term], lg_premiums[segment_code], lg_premiums[risk_class], lg_premiums[age], lg_premiums[face_amount] ),
+        REMOVEFILTERS ( lg_premiums[carrier] )
+    )
+VAR Priced =
+    ADDCOLUMNS ( Scenarios,
+        "CL_Prem", CALCULATE (
+            MIN ( lg_premiums[annual_premium] ),
+            REMOVEFILTERS ( lg_premiums[product], lg_premiums[carrier_class], lg_premiums[offering_raw], lg_premiums[offering_key], lg_premiums[offering_id] ),
+            lg_premiums[carrier] = "Canada Life",
+            lg_premiums[include_in_heatmaps] = TRUE (),
+            lg_premiums[is_available] = TRUE (),
+            lg_premiums[record_status] <> "Invalid",
+            lg_premiums[snapshot_date] = LatestSnap
+        ),
+        "Comp_Min", CALCULATE (
+            MIN ( lg_premiums[annual_premium] ),
+            REMOVEFILTERS ( lg_premiums[product], lg_premiums[carrier_class], lg_premiums[offering_raw], lg_premiums[offering_key], lg_premiums[offering_id] ),
+            lg_premiums[carrier] <> "Canada Life",
+            lg_premiums[include_in_heatmaps] = TRUE (),
+            lg_premiums[is_available] = TRUE (),
+            lg_premiums[record_status] <> "Invalid",
+            lg_premiums[snapshot_date] = LatestSnap
+        )
+    )
+VAR Comparable = FILTER ( Priced, NOT ISBLANK ( [CL_Prem] ) && NOT ISBLANK ( [Comp_Min] ) )
+VAR Within3 = COUNTROWS ( FILTER ( Comparable, [CL_Prem] <= 1.03 * [Comp_Min] ) ) + 0  // + 0 so zero shows 0%, not BLANK
+RETURN
+    DIVIDE ( Within3, COUNTROWS ( Comparable ) )

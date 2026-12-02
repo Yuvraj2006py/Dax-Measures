@@ -10,11 +10,14 @@ Power BI DAX measures for the Canada Life term premium comparison (`lg_premiums`
 | Median Price Advantage % (Shared, Symmetric) | `median_price_advantage_shared_symmetric.dax` | Draft. Not yet validated. Symmetric denominator; only scenarios shared by Canada Life and every approved competitor. |
 | Cheapest Carrier Share % | `cheapest_carrier_share.dax` | Revised. Not yet validated. Every scenario with an approved quote; ties split; shares add to 100%. |
 | Top 3 Placement Rate % | `top3_placement_rate.dax` | Draft. Not yet validated. Share of scenarios where Canada Life is among the three cheapest approved quotes. |
+| Avg Rank (Main Comp) | `avg_rank_main.dax` | Draft. Not yet validated. |
+| Avg Rank (All Comp) | `avg_rank_all.dax` | Draft. Not yet validated. |
+| Gap to Cheapest (Main Comp) % | `gap_to_cheapest_main.dax` | Draft. Not yet validated. |
+| Gap to Cheapest (All Comp) % | `gap_to_cheapest_all.dax` | Draft. Not yet validated. |
+| Coverage (Main Comp) % | `coverage_main.dax` | Draft. Not yet validated. |
+| Coverage (All Comp) % | `coverage_all.dax` | Draft. Not yet validated. |
 | Comparable Scenario Count | `comparable_scenario_count.dax` | Draft. Not yet validated. |
 | Win Rate | `win_rate.dax` | Draft. Not yet validated. |
-| Average Rank | — | Not started |
-| Coverage | — | Not started |
-| Gap to Cheapest | — | Not started |
 
 ## Approval rule
 
@@ -43,6 +46,18 @@ Canada Life is never a competitor.
 - **Rank:** 1 + the number of competitors with a strictly lower approved premium. Ties count in Canada Life's favour, so a tie for 3rd is top 3.
 - **Denominator:** scenarios where Canada Life has an approved quote. Competitors that didn't quote a scenario don't affect it.
 - **Context:** any carrier filter is ignored, so it works on a card or in an age-by-face-amount heatmap.
+
+## Canada Life Position: Main Comp vs All Comp
+
+With one month of data, the Canada Life Position panel compares **main competitors** with **all competitors** instead of current with prior year.
+
+- **Main Comp:** Industrial Alliance, Manulife, Sun Life, Equitable Life (the list in `LG Main Comparison to First`), approved rows only.
+- **All Comp:** every approved carrier except Canada Life.
+- **Comparable scenario:** Canada Life and at least one competitor in the set have an approved quote. No shared-scenario rule.
+- **Avg Rank:** 1 + competitors in the set with a strictly lower premium, averaged. Ties favour Canada Life. Lower is better.
+- **Gap to Cheapest:** median of (cheapest competitor − Canada Life) ÷ cheapest competitor. Negative = a competitor is cheaper.
+- **Coverage:** share of scenarios where Canada Life is within 3% of the cheapest premium.
+- **Reading the comparison:** All Comp includes every Main Comp carrier, so All Comp almost always looks the same or worse. The useful signal is the size of the drop, which shows how much pressure comes from carriers outside the main list. Avg Rank also has a larger field in All Comp (up to about 20 carriers against 5), so compare its drop with that in mind.
 
 ## Zero counts
 
