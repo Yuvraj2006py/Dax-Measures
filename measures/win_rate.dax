@@ -48,7 +48,7 @@ VAR Priced =
         )
     )
 VAR Valid = FILTER ( Priced, NOT ISBLANK ( [CL_Prem] ) && NOT ISBLANK ( [Comp_Prem] ) )
-VAR CLCheaper = COUNTROWS ( FILTER ( Valid, [CL_Prem] < [Comp_Prem] ) )
+VAR CLCheaper = COUNTROWS ( FILTER ( Valid, [CL_Prem] < [Comp_Prem] ) ) + 0  // + 0 so zero wins shows 0%, not BLANK
 RETURN
     IF (
         NOT IsCompetitorContext || NOT IsApproved,

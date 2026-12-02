@@ -65,7 +65,7 @@ RETURN
         ISBLANK ( SelCarrier ) || NOT IsApproved,
         BLANK (),
         DIVIDE (
-            COUNTROWS ( FILTER ( Valid, [Carrier_Prem] = [Cheapest_Prem] ) ),
+            COUNTROWS ( FILTER ( Valid, [Carrier_Prem] = [Cheapest_Prem] ) ) + 0,  // + 0 so a carrier that is never cheapest shows 0%, not BLANK
             COUNTROWS ( Valid )
         )
     )

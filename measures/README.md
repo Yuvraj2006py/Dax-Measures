@@ -33,6 +33,12 @@ Canada Life is never a competitor.
 
 - **Cheapest Carrier Share %:** for each shared scenario, the lowest approved premium across all approved carriers (Canada Life included) is found. The share is how often the selected carrier is at that lowest price. Ties count for each tied carrier. Blank when no carrier is in context.
 
+## Zero counts
+
+`COUNTROWS` of an empty table returns BLANK, not 0, and Power BI hides a category whose value is BLANK.
+Cheapest Carrier Share % and Win Rate add `+ 0` to their win count, so a carrier with comparable scenarios but no wins shows 0%
+instead of disappearing. A carrier with no comparable scenarios still returns BLANK, because `DIVIDE` by a BLANK denominator is BLANK.
+
 ## Tooltip measures
 
 - **Comparable Scenario Count:** scenarios with an approved, priced row for both Canada Life and the competitor. Use it to judge how much weight a bar's median deserves.
