@@ -1,6 +1,8 @@
-// Cheapest Carrier Share (DRAFT, not yet validated against the model)
-// Share of shared scenarios where this carrier has the lowest approved premium, with Canada Life included in the field.
-// Ties count as cheapest for each tied carrier. Requires a carrier on the chart axis or tooltip; blank otherwise.
+// Cheapest Carrier Share % (REVISED, not yet validated against the model)
+// Share of scenarios where this carrier has the lowest approved premium, out of every scenario with at least one approved quote.
+// Canada Life is included in the field. Ties split the win: if 3 carriers tie, each gets 1/3. Shares across all carriers add up to 100%.
+// No shared-scenario rule: each carrier competes on every scenario anyone quoted. A carrier that didn't quote a scenario can't win it.
+// Requires a carrier on the chart axis or tooltip; blank otherwise.
 Cheapest Carrier Share % =
 VAR SelCarrier = SELECTEDVALUE ( lg_premiums[carrier] )
 VAR LatestSnap = CALCULATE ( MAX ( lg_premiums[snapshot_date] ), REMOVEFILTERS ( lg_premiums[carrier] ) )
@@ -12,15 +14,6 @@ VAR IsApproved =
         lg_premiums[record_status] <> "Invalid",
         lg_premiums[snapshot_date] = LatestSnap
     ) > 0
-VAR AllApprovedCount =
-    CALCULATE (
-        DISTINCTCOUNT ( lg_premiums[carrier] ),
-        REMOVEFILTERS ( lg_premiums[carrier] ),
-        lg_premiums[include_in_heatmaps] = TRUE (),
-        lg_premiums[is_available] = TRUE (),
-        lg_premiums[record_status] <> "Invalid",
-        lg_premiums[snapshot_date] = LatestSnap
-    )
 VAR Scenarios =
     CALCULATETABLE (
         SUMMARIZE ( lg_premiums, lg_premiums[term], lg_premiums[segment_code], lg_premiums[risk_class], lg_premiums[age], lg_premiums[face_amount] ),
@@ -37,14 +30,6 @@ VAR Priced =
             lg_premiums[record_status] <> "Invalid",
             lg_premiums[snapshot_date] = LatestSnap
         ),
-        "Shared_Count", CALCULATE (
-            DISTINCTCOUNT ( lg_premiums[carrier] ),
-            REMOVEFILTERS ( lg_premiums[carrier] ),
-            lg_premiums[include_in_heatmaps] = TRUE (),
-            lg_premiums[is_available] = TRUE (),
-            lg_premiums[record_status] <> "Invalid",
-            lg_premiums[snapshot_date] = LatestSnap
-        ),
         "Carrier_Prem", CALCULATE (
             MIN ( lg_premiums[annual_premium] ),
             REMOVEFILTERS ( lg_premiums[product], lg_premiums[carrier_class], lg_premiums[offering_raw], lg_premiums[offering_key], lg_premiums[offering_id] ),
@@ -55,17 +40,39 @@ VAR Priced =
             lg_premiums[snapshot_date] = LatestSnap
         )
     )
-VAR Valid =
-    FILTER (
-        Priced,
-        NOT ISBLANK ( [Carrier_Prem] ) && NOT ISBLANK ( [Cheapest_Prem] ) && [Shared_Count] = AllApprovedCount
+VAR WithTies =
+    ADDCOLUMNS ( Priced,
+        "Tie_Count",
+            VAR CheapestHere = [Cheapest_Prem]
+            RETURN
+                CALCULATE (
+                    COUNTROWS (
+                        FILTER (
+                            VALUES ( lg_premiums[carrier] ),
+                            CALCULATE ( MIN ( lg_premiums[annual_premium] ) ) = CheapestHere
+                        )
+                    ),
+                    REMOVEFILTERS ( lg_premiums[carrier] ),
+                    REMOVEFILTERS ( lg_premiums[product], lg_premiums[carrier_class], lg_premiums[offering_raw], lg_premiums[offering_key], lg_premiums[offering_id] ),
+                    lg_premiums[include_in_heatmaps] = TRUE (),
+                    lg_premiums[is_available] = TRUE (),
+                    lg_premiums[record_status] <> "Invalid",
+                    lg_premiums[snapshot_date] = LatestSnap
+                )
+    )
+VAR Valid = FILTER ( WithTies, NOT ISBLANK ( [Cheapest_Prem] ) )
+VAR Wins =
+    SUMX (
+        Valid,
+        IF (
+            NOT ISBLANK ( [Carrier_Prem] ) && [Carrier_Prem] = [Cheapest_Prem],
+            DIVIDE ( 1, [Tie_Count] ),
+            0
+        )
     )
 RETURN
     IF (
         ISBLANK ( SelCarrier ) || NOT IsApproved,
         BLANK (),
-        DIVIDE (
-            COUNTROWS ( FILTER ( Valid, [Carrier_Prem] = [Cheapest_Prem] ) ) + 0,  // + 0 so a carrier that is never cheapest shows 0%, not BLANK
-            COUNTROWS ( Valid )
-        )
+        DIVIDE ( Wins, COUNTROWS ( Valid ) )
     )

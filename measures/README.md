@@ -8,7 +8,7 @@ Power BI DAX measures for the Canada Life term premium comparison (`lg_premiums`
 |---|---|---|
 | Median Price Advantage % | `median_price_advantage.dax` | Revised to use approval flags instead of a carrier list. Not yet validated against the model or the existing chart. |
 | Median Price Advantage % (Shared, Symmetric) | `median_price_advantage_shared_symmetric.dax` | Draft. Not yet validated. Symmetric denominator; only scenarios shared by Canada Life and every approved competitor. |
-| Cheapest Carrier Share % | `cheapest_carrier_share.dax` | Draft. Not yet validated. Share of shared scenarios where the carrier has the lowest approved premium, Canada Life included. |
+| Cheapest Carrier Share % | `cheapest_carrier_share.dax` | Revised. Not yet validated. Every scenario with an approved quote; ties split; shares add to 100%. |
 | Comparable Scenario Count | `comparable_scenario_count.dax` | Draft. Not yet validated. |
 | Win Rate | `win_rate.dax` | Draft. Not yet validated. |
 | Average Rank | — | Not started |
@@ -31,12 +31,15 @@ Canada Life is never a competitor.
 
 ## Cheapest carrier share
 
-- **Cheapest Carrier Share %:** for each shared scenario, the lowest approved premium across all approved carriers (Canada Life included) is found. The share is how often the selected carrier is at that lowest price. Ties count for each tied carrier. Blank when no carrier is in context.
+- **Cheapest Carrier Share %:** for every scenario with at least one approved quote, the lowest approved premium is found across all approved carriers, Canada Life included. A carrier wins the scenario when its price equals that lowest price.
+- **Ties split:** when several carriers tie for lowest, each gets an equal fraction of the win, so shares across all carriers add up to 100%.
+- **No shared-scenario rule:** each carrier competes on every scenario anyone quoted. A carrier that didn't quote a scenario can't win it, so carriers that quote fewer scenarios have a lower ceiling.
+- **Why it changed:** the first version only used scenarios every approved carrier quoted. That left very few scenarios, and tied carriers each scored 100%.
 
 ## Zero counts
 
 `COUNTROWS` of an empty table returns BLANK, not 0, and Power BI hides a category whose value is BLANK.
-Cheapest Carrier Share % and Win Rate add `+ 0` to their win count, so a carrier with comparable scenarios but no wins shows 0%
+Win Rate adds `+ 0` to its win count (Cheapest Carrier Share % sums fractional wins, which gives 0 rather than BLANK), so a carrier with comparable scenarios but no wins shows 0%
 instead of disappearing. A carrier with no comparable scenarios still returns BLANK, because `DIVIDE` by a BLANK denominator is BLANK.
 
 ## Tooltip measures
