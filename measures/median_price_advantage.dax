@@ -1,0 +1,11 @@
+// Median Price Advantage %  (DRAFT, not yet validated against the model)
+// Positive = Canada Life is cheaper; negative = competitor is cheaper.
+Median Price Advantage % =
+VAR CLName = "Canada Life"
+VAR LatestSnap = CALCULATE ( MAX ( lg_premiums[snapshot_date] ), REMOVEFILTERS ( lg_premiums[carrier] ) )
+VAR Scenarios = SUMMARIZE ( lg_premiums, lg_premiums[term], lg_premiums[segment_code], lg_premiums[risk_class], lg_premiums[age], lg_premiums[face_amount] )
+VAR Priced = ADDCOLUMNS ( Scenarios,
+    "CL_Prem", CALCULATE ( MIN ( lg_premiums[annual_premium] ), lg_premiums[carrier] = CLName, lg_premiums[is_available] = TRUE (), lg_premiums[snapshot_date] = LatestSnap ),
+    "Comp_Prem", CALCULATE ( MIN ( lg_premiums[annual_premium] ), lg_premiums[is_available] = TRUE (), lg_premiums[snapshot_date] = LatestSnap ) )
+VAR Valid = FILTER ( Priced, NOT ISBLANK ( [CL_Prem] ) && NOT ISBLANK ( [Comp_Prem] ) )
+RETURN MEDIANX ( Valid, DIVIDE ( [Comp_Prem] - [CL_Prem], [CL_Prem] ) )
