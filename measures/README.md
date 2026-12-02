@@ -9,6 +9,7 @@ Power BI DAX measures for the Canada Life term premium comparison (`lg_premiums`
 | Median Price Advantage % | `median_price_advantage.dax` | Revised to use approval flags instead of a carrier list. Not yet validated against the model or the existing chart. |
 | Median Price Advantage % (Shared, Symmetric) | `median_price_advantage_shared_symmetric.dax` | Draft. Not yet validated. Symmetric denominator; only scenarios shared by Canada Life and every approved competitor. |
 | Cheapest Carrier Share % | `cheapest_carrier_share.dax` | Revised. Not yet validated. Every scenario with an approved quote; ties split; shares add to 100%. |
+| Top 3 Placement Rate % | `top3_placement_rate.dax` | Draft. Not yet validated. Share of scenarios where Canada Life is among the three cheapest approved quotes. |
 | Comparable Scenario Count | `comparable_scenario_count.dax` | Draft. Not yet validated. |
 | Win Rate | `win_rate.dax` | Draft. Not yet validated. |
 | Average Rank | — | Not started |
@@ -35,6 +36,13 @@ Canada Life is never a competitor.
 - **Ties split:** when several carriers tie for lowest, each gets an equal fraction of the win, so shares across all carriers add up to 100%.
 - **No shared-scenario rule:** each carrier competes on every scenario anyone quoted. A carrier that didn't quote a scenario can't win it, so carriers that quote fewer scenarios have a lower ceiling.
 - **Why it changed:** the first version only used scenarios every approved carrier quoted. That left very few scenarios, and tied carriers each scored 100%.
+
+## Top 3 placement rate
+
+- **What it shows:** how often Canada Life is one of the three cheapest approved quotes, meaning it sits near the top of an advisor's LifeGuide results. Average rank can hide this: always 4th and sometimes 1st, sometimes 8th give the same average but very different visibility.
+- **Rank:** 1 + the number of competitors with a strictly lower approved premium. Ties count in Canada Life's favour, so a tie for 3rd is top 3.
+- **Denominator:** scenarios where Canada Life has an approved quote. Competitors that didn't quote a scenario don't affect it.
+- **Context:** any carrier filter is ignored, so it works on a card or in an age-by-face-amount heatmap.
 
 ## Zero counts
 

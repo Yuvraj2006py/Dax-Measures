@@ -1,0 +1,48 @@
+// Top 3 Placement Rate % (DRAFT, not yet validated against the model)
+// Share of scenarios where Canada Life is one of the three cheapest approved quotes, i.e. visible near the top of an advisor's quote screen.
+// Rank = 1 + number of competitors with a strictly lower approved premium. Ties go in Canada Life's favour (a tie for 3rd counts as top 3).
+// Only scenarios where Canada Life has an approved quote are counted.
+// Works on a card or in a heatmap (age x face amount); any carrier filter in context is ignored.
+Top 3 Placement Rate % =
+VAR LatestSnap = CALCULATE ( MAX ( lg_premiums[snapshot_date] ), REMOVEFILTERS ( lg_premiums[carrier] ) )
+VAR Scenarios =
+    CALCULATETABLE (
+        SUMMARIZE ( lg_premiums, lg_premiums[term], lg_premiums[segment_code], lg_premiums[risk_class], lg_premiums[age], lg_premiums[face_amount] ),
+        REMOVEFILTERS ( lg_premiums[carrier] )
+    )
+VAR Priced =
+    ADDCOLUMNS ( Scenarios,
+        "CL_Prem", CALCULATE (
+            MIN ( lg_premiums[annual_premium] ),
+            REMOVEFILTERS ( lg_premiums[product], lg_premiums[carrier_class], lg_premiums[offering_raw], lg_premiums[offering_key], lg_premiums[offering_id] ),
+            lg_premiums[carrier] = "Canada Life",
+            lg_premiums[include_in_heatmaps] = TRUE (),
+            lg_premiums[is_available] = TRUE (),
+            lg_premiums[record_status] <> "Invalid",
+            lg_premiums[snapshot_date] = LatestSnap
+        )
+    )
+VAR WithRank =
+    ADDCOLUMNS (
+        FILTER ( Priced, NOT ISBLANK ( [CL_Prem] ) ),
+        "Cheaper_Count",
+            VAR CLHere = [CL_Prem]
+            RETURN
+                CALCULATE (
+                    COUNTROWS (
+                        FILTER (
+                            VALUES ( lg_premiums[carrier] ),
+                            CALCULATE ( MIN ( lg_premiums[annual_premium] ) ) < CLHere
+                        )
+                    ),
+                    REMOVEFILTERS ( lg_premiums[product], lg_premiums[carrier_class], lg_premiums[offering_raw], lg_premiums[offering_key], lg_premiums[offering_id] ),
+                    lg_premiums[carrier] <> "Canada Life",
+                    lg_premiums[include_in_heatmaps] = TRUE (),
+                    lg_premiums[is_available] = TRUE (),
+                    lg_premiums[record_status] <> "Invalid",
+                    lg_premiums[snapshot_date] = LatestSnap
+                ) + 0  // + 0 so "no competitor cheaper" is 0, not BLANK
+    )
+VAR InTop3 = COUNTROWS ( FILTER ( WithRank, [Cheaper_Count] < 3 ) ) + 0  // + 0 so zero placements shows 0%, not BLANK
+RETURN
+    DIVIDE ( InTop3, COUNTROWS ( WithRank ) )
